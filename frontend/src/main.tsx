@@ -93,11 +93,11 @@ export function App() {
       selector={<StrategyControls view={strategyView} onViewChange={setStrategyView} alerts={strategyAlerts} onAlertChange={changeStrategyAlert}/>}
       watch={<DailyWatch data={dailyWatch} busy={dailyWatchBusy} message={dailyWatchMessage} onAdd={symbol=>void addWatch(symbol)} onRemove={symbol=>void removeWatch(symbol)}/>}
       alerts={<SignalAlerts alerts={signalAlerts}/>}/>
-    <AccountDirectory/>
+    <AccountDirectory active={activePage==='parlay'}/>
     {parlays?<ParlayBoard active={activePage==='parlay'} data={parlays} selectedStrategy={strategyView} updated={lastParlayUpdate} refreshing={parlayRefreshing} stale={parlayStale} onRetry={()=>void refreshParlays()} positions={positions} positionsStale={positionsStale} onPaperEnter={candidate=>void enterPaper(candidate)} onPaperExit={position=>void exitPaper(position)} enteringSymbol={enteringSymbol} scannerControlBusy={scannerControlBusy} scannerFeedback={scannerFeedback} onScannerControl={action=>void controlScanner(action)}/>:<ParlaySkeleton/>}
     </div>
     <div className="app-page" hidden={activePage!=='lottery'}><LotteryLab active={activePage==='lottery'}/></div>
-    <div className="app-page" hidden={activePage!=='performance'}><Performance/></div>
+    <div className="app-page" hidden={activePage!=='performance'}><Performance active={activePage==='performance'}/></div>
     <div className="app-page" hidden={activePage!=='backtest-lab'}><EntryCapReview active={activePage==='backtest-lab'}/>{spreadSelected&&<DebitSpreadAccount active={activePage==='backtest-lab'}/>}<RetestResearch active={activePage==='backtest-lab'}/>{!spreadSelected&&<DebitSpreadAccount active={activePage==='backtest-lab'}/>}<BacktestLab/></div>
   </AppShell>;
 }

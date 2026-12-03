@@ -158,6 +158,23 @@ def test_exit_fees_settlement_and_restart_are_preserved(db):
     assert db.scalar(select(ForwardPaperPosition)).status == 'CLOSED'
 
 
+def test_closed_trade_daily_uses_exit_day_and_excludes_writeoffs(db):
+    activate(db)
+    second = START.replace(hour=4, minute=0, second=0) + timedelta(days=1)
+    first = second - timedelta(hours=1)
+    expanded._event(db, 'EXIT', 'test:exit:1', first, realized=3000)
+    expanded._event(db, 'EXIT', 'test:exit:2', first, realized=-1000)
+    expanded._event(db, 'MANUAL_WRITE_OFF', 'test:writeoff', second, realized=-8650,
+                    detail={'option_symbol': 'SPY', 'position_id': 1, 'approval_ref': 'test'})
+    expanded._event(db, 'EXIT', 'test:exit:3', second, realized=0)
+    result = expanded.account_summary(db, now=second)
+    assert result['closed_trade_daily'] == [
+        {'date': first.astimezone(expanded.NY).date().isoformat(), 'net_cents': 2000, 'closed_trades': 2},
+        {'date': second.astimezone(expanded.NY).date().isoformat(), 'net_cents': 0, 'closed_trades': 1},
+    ]
+    assert result['realized_cents'] == -6650
+
+
 @pytest.mark.parametrize('remaining,expected', [(100,6),(21,1),(20,0)])
 def test_refresh_is_bounded_and_reserves_baseline_requests(db, remaining, expected):
     class Provider(AllQuotes):

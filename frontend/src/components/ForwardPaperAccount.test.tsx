@@ -62,6 +62,26 @@ test('unknown exposure never renders as complete equity or fabricated zero loss'
   expect(within(screen.getByText('Estimated liquidation equity').parentElement!).queryByText('$2,026.00')).not.toBeInTheDocument();
 });
 
+test('main overview shows daily and running exit dollars even while equity is unknown', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ok: true, json: async () => account({
+    account_key: 'tasty-capacity-ten-v1', equity_cents: null, expired_unresolved_count: 1,
+    as_of: '2026-10-13T01:00:00Z',
+    closed_trade_daily: [
+      {date: '2026-10-09', net_cents: 8000, closed_trades: 2},
+      {date: '2026-10-12', net_cents: -3000, closed_trades: 1},
+    ],
+  })} as Response);
+  render(<ForwardPaperAccount/>);
+  const chart = await screen.findByRole('region', {name: 'Closed-trade paper P/L'});
+  expect(within(screen.getByText('Today’s P/L').parentElement!).getByText('-$30.00')).toBeVisible();
+  expect(within(chart).getByRole('img', {name: 'Net P/L by exit day'})).toBeVisible();
+  fireEvent.click(within(chart).getByRole('button', {name: 'Running P/L'}));
+  expect(within(chart).getByRole('img', {name: 'Running total of closed-trade P/L'})).toBeVisible();
+  expect(within(screen.getByText('Since funding').parentElement!).getByText('+$50.00')).toBeVisible();
+  fireEvent.change(within(chart).getByRole('combobox', {name: 'Inspect exit day'}), {target: {value: '2026-10-09'}});
+  expect(within(chart).getByText('+$80.00')).toBeVisible();
+});
+
 test('ledger pagination requests another page and does not reset account',async()=>{
   const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(url)=>({ok:true,json:async()=>account({pagination:{page:String(url).endsWith('=2')?2:1,pages:2,total:21,page_size:20}})}) as Response);
   render(<ForwardPaperAccount/>);
@@ -153,9 +173,9 @@ test('equity graph uses account return, supports dollar/range controls and expos
   fireEvent.click(screen.getByRole('button',{name:'1D'}));
   expect(screen.getByRole('button',{name:'1D'})).toHaveAttribute('aria-pressed','true');
   fireEvent.change(screen.getByRole('slider',{name:'Inspect saved account value'}),{target:{value:'1'}});
-  expect(screen.getByText('Value incomplete')).toBeInTheDocument();
-  expect(screen.getByText('Return unavailable while positions are unpriced')).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Show current estimate'}));
+  expect(screen.getByText(/Value unavailable$/)).toBeInTheDocument();
+  expect(screen.getByText('+$26.00 (+1.30%) since funding')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Clear selection'}));
   expect(screen.getByText('+$26.00 (+1.30%) since funding')).toBeInTheDocument();
   for(const range of ['1W','1M','ALL']){
     fireEvent.click(screen.getByRole('button',{name:range}));
@@ -202,13 +222,13 @@ test('ended trades move outside live capacity but keep the full account total un
   expect(screen.getByText('Expired · exit price missing · Paper')).toBeVisible();
 });
 
-test('an old unpriced observation never inherits the current expired-trade explanation',()=>{
+test('an old unpriced observation keeps its own explanation alongside the current status',()=>{
   render(<AccountEquityChart account={account({equity_cents:null,expired_unresolved_count:1,
     equity_history:{baseline_cents:200000,started_at:equityPoints[0].at,daily:equityPoints,intraday:equityPoints,basis:'Observed'}})}/>);
   expect(screen.getByText('Total pending historical exit evidence')).toBeVisible();
   fireEvent.change(screen.getByRole('slider',{name:'Inspect saved account value'}),{target:{value:'1'}});
-  expect(screen.getByText('Value incomplete')).toBeVisible();
-  expect(screen.queryByText('Missing exit proceeds—not a live-price loading problem. Complete account return remains unknown.')).not.toBeInTheDocument();
+  expect(screen.getByText(/Value unavailable$/)).toBeVisible();
+  expect(screen.getByText('Total pending historical exit evidence')).toBeVisible();
 });
 
 test('ten-slot display counts held exposure only, not pending entries or unsettled proceeds',()=>{
@@ -253,18 +273,20 @@ test('adjusted totals keep completed-trade results separate and label graph assu
   expect(screen.getByRole('img',{name:'Forward account P/L including manual write-offs'})).toBeVisible();
 });
 
-test('historical gaps remain gaps and earlier observations are not relabeled as adjusted',()=>{
+test('historical gaps remain visible and selecting one keeps current adjusted equity visible',()=>{
   const points=equityPoints.map((point,i)=>({...point,manual_write_off_count:i===2?3:0}));
   render(<AccountEquityChart account={account({write_off_adjustments:writeoffs,
     equity_history:{baseline_cents:200000,started_at:points[0].at,daily:points,intraday:points,basis:'Observed'}})}/>);
   expect(screen.getByRole('img',{name:'Write-off adjusted Paper account percentage return since funding'})).toBeVisible();
   expect(screen.getAllByTestId('equity-segment')).toHaveLength(2);
   fireEvent.change(screen.getByRole('slider',{name:'Inspect saved account value'}),{target:{value:'0'}});
-  expect(screen.getByText('OPTION-DOLLAR ACCOUNT VALUE · SIMULATED')).toBeVisible();
-  expect(screen.queryByText('WRITE-OFF ADJUSTED ACCOUNT VALUE · SIMULATED')).not.toBeInTheDocument();
+  expect(screen.getByText('Saved observation')).toBeVisible();
+  expect(screen.getByText('WRITE-OFF ADJUSTED ACCOUNT VALUE · SIMULATED')).toBeVisible();
   fireEvent.change(screen.getByRole('slider',{name:'Inspect saved account value'}),{target:{value:'1'}});
-  expect(screen.getByText('Value incomplete')).toBeVisible();
-  fireEvent.click(screen.getByRole('button',{name:'Show current estimate'}));
+  expect(screen.getByText(/Value unavailable$/)).toBeVisible();
+  expect(screen.getByRole('heading',{name:'$2,026.00'})).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Clear selection'}));
+  expect(screen.queryByText(/Value unavailable$/)).not.toBeInTheDocument();
   expect(screen.getByText('WRITE-OFF ADJUSTED ACCOUNT VALUE · SIMULATED')).toBeVisible();
 });
 

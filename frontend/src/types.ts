@@ -187,6 +187,7 @@ export interface PendingPaperAccount {
   scheduled_start?:string;starting_cash_cents?:number;
   activation_required?:boolean;
 }
+export interface ClosedTradeDay {date:string;net_cents:number;closed_trades:number}
 export interface ForwardAccount {
   research_view?:MainResearchView|null;
   data_exclusions?:{version:string;state:string;excluded_count:number;excluded_debit_cents:number;reason:string;
@@ -206,6 +207,7 @@ export interface ForwardAccount {
   known_liquidation_cents:number;unpriced_positions:number;unpriced_debit_cents:number;equity_cents:number|null;
   equity_history?:{baseline_cents:number;started_at:string|null;daily:AccountEquityPoint[];intraday:AccountEquityPoint[];basis:string};
   daily:{date:string;cash_cents:number;realized_cents:number}[];
+  closed_trade_daily?:ClosedTradeDay[];
   positions:{id:number;status:string;option_symbol:string;entry_debit_cents?:number;reason?:string;settles_at?:string|null;exit_requested_at?:string}[];
   events:{id:number;kind:string;at:string;settled_cents:number;unsettled_cents:number;fee_cents:number;realized_cents:number;detail:{ticker?:string;reason?:string;[key:string]:unknown}}[];
   pagination:{page:number;pages:number;total:number;page_size:number};
