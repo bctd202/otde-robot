@@ -1,0 +1,20 @@
+.closed-trade-chart {
+  margin-block: 1rem;
+  padding: clamp(.85rem, 2vw, 1.5rem);
+  border: 1px solid var(--line, #344256);
+  border-radius: 1rem;
+}
+.closed-trade-stats, .closed-trade-inspect {
+  display: flex;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+}
+.closed-trade-stats div {display: grid; gap: .25rem;}
+.closed-trade-stats strong {font-size: clamp(1.4rem, 4vw, 2.2rem); line-height: 1.15;}
+.closed-trade-stats small, .closed-trade-chart p {font-size: .85rem;}
+.closed-trade-chart .filter-tabs {margin-top: 1rem;}
+.closed-trade-chart svg {display: block; width: min(100%, 54rem); margin-block: .6rem;}
+.closed-trade-chart svg rect, .closed-trade-chart svg circle, .closed-trade-account-value summary {cursor: pointer;}
+.closed-trade-inspect {align-items: center;}
+.closed-trade-inspect select {font: inherit;}
+.closed-trade-account-value {margin-block: 1rem;}

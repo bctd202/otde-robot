@@ -62,6 +62,26 @@ test('unknown exposure never renders as complete equity or fabricated zero loss'
   expect(within(screen.getByText('Estimated liquidation equity').parentElement!).queryByText('$2,026.00')).not.toBeInTheDocument();
 });
 
+test('main overview shows daily and running exit dollars even while equity is unknown', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({ok: true, json: async () => account({
+    account_key: 'tasty-capacity-ten-v1', equity_cents: null, expired_unresolved_count: 1,
+    as_of: '2026-10-13T01:00:00Z',
+    closed_trade_daily: [
+      {date: '2026-10-09', net_cents: 8000, closed_trades: 2},
+      {date: '2026-10-12', net_cents: -3000, closed_trades: 1},
+    ],
+  })} as Response);
+  render(<ForwardPaperAccount/>);
+  const chart = await screen.findByRole('region', {name: 'Closed-trade paper P/L'});
+  expect(within(screen.getByText('Today’s P/L').parentElement!).getByText('-$30.00')).toBeVisible();
+  expect(within(chart).getByRole('img', {name: 'Net P/L by exit day'})).toBeVisible();
+  fireEvent.click(within(chart).getByRole('button', {name: 'Running P/L'}));
+  expect(within(chart).getByRole('img', {name: 'Running total of closed-trade P/L'})).toBeVisible();
+  expect(within(screen.getByText('Since funding').parentElement!).getByText('+$50.00')).toBeVisible();
+  fireEvent.change(within(chart).getByRole('combobox', {name: 'Inspect exit day'}), {target: {value: '2026-10-09'}});
+  expect(within(chart).getByText('+$80.00')).toBeVisible();
+});
+
 test('ledger pagination requests another page and does not reset account',async()=>{
   const fetch=vi.spyOn(globalThis,'fetch').mockImplementation(async(url)=>({ok:true,json:async()=>account({pagination:{page:String(url).endsWith('=2')?2:1,pages:2,total:21,page_size:20}})}) as Response);
   render(<ForwardPaperAccount/>);

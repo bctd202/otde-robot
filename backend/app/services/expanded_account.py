@@ -436,7 +436,7 @@ def account_summary(db: Session, *, page: int = 1, account_key: str = KEY,
     excluded_ids = [p['id'] for p in exclusions['positions']]
     archived = account_key != KEY
     # Never load every event's potentially large strategy/quote JSON for polling.
-    event_totals = db.execute(select(ForwardPaperEvent.occurred_at, ForwardPaperEvent.settled_cents,
+    event_totals = db.execute(select(ForwardPaperEvent.kind, ForwardPaperEvent.occurred_at, ForwardPaperEvent.settled_cents,
         ForwardPaperEvent.unsettled_cents, ForwardPaperEvent.realized_cents, ForwardPaperEvent.fee_cents)
         .where(ForwardPaperEvent.account_key == account_key).order_by(ForwardPaperEvent.id)
         .execution_options(yield_per=500))
@@ -446,6 +446,7 @@ def account_summary(db: Session, *, page: int = 1, account_key: str = KEY,
         .order_by(ForwardPaperPosition.id)).all())
     settled = unsettled = pnl = fees = 0
     daily: dict[str, dict] = {}
+    closed_by_day: dict[str, dict] = {}
     count = 0
     for event in event_totals:
         count += 1
@@ -455,6 +456,10 @@ def account_summary(db: Session, *, page: int = 1, account_key: str = KEY,
         fees += event.fee_cents
         day = utc(event.occurred_at).astimezone(NY).date().isoformat()
         daily[day] = {"date": day, "cash_cents": settled+unsettled, "realized_cents": pnl}
+        if event.kind == "EXIT":
+            closed = closed_by_day.setdefault(day, {"date": day, "net_cents": 0, "closed_trades": 0})
+            closed["net_cents"] += event.realized_cents
+            closed["closed_trades"] += 1
     value = _valuation(active, account.policy, now, archived=archived)
     page_size = 20
     pages = max(1, math.ceil(count/page_size))
@@ -531,6 +536,7 @@ def account_summary(db: Session, *, page: int = 1, account_key: str = KEY,
         "equity_cents": None if value["unpriced_positions"] else settled+unsettled+value["known_liquidation_cents"],
         "equity_history": _adjusted_equity_history(db, account, adjustments),
         "daily": list(daily.values()),
+        "closed_trade_daily": [closed_by_day[day] for day in sorted(closed_by_day)],
         "positions": [describe(p) for p in active if p.status != lifecycle.ENDED_UNRESOLVED],
         "trades": [trade(p) for p in trades],
         "trade_pagination": {"page": trade_page, "pages": trade_pages, "total": trade_count, 'view': trade_view},

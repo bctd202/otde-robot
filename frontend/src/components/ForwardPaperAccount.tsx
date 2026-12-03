@@ -5,6 +5,7 @@ import type {ForwardAccount,PaperAccountChoice} from '../types';
 import {AccountEquityChart} from './AccountEquityChart';
 import {TradeResultCards} from './TradeResultCards';
 import {AccountCapacity} from './AccountCapacity';
+import {ClosedTradeChart} from './ClosedTradeChart';
 import './research-overview.css';
 
 const money=(cents:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
@@ -73,7 +74,13 @@ export function ForwardPaperAccount(){
         <p>These ended trades use explicitly approved $0 proceeds, not verified sales or proven worthless expirations. Their original costs were already spent; cash was not debited again. No historical gap or quote evidence was rewritten.</p>
         <p>Completed simulated trades: {money(data.confirmed_realized_cents??data.realized_cents+data.write_off_adjustments.loss_cents)} net P/L. Including manual write-offs: {money(data.realized_cents)}. Neither is a fully verified total account return.</p>
       </aside>}
-      {pane==='ACCOUNT'&&<><AccountEquityChart key={data.account_key} account={data}/>
+      {pane==='ACCOUNT'&&<>
+        {data.account_key==='tasty-capacity-ten-v1'&&data.closed_trade_daily?
+          <><ClosedTradeChart daily={data.closed_trade_daily} asOf={data.as_of}/>
+            <details className="closed-trade-account-value"><summary>Account value and return</summary>
+              <AccountEquityChart key={data.account_key} account={data}/>
+            </details></>:
+          <AccountEquityChart key={data.account_key} account={data}/>}
         {simple&&<><div className="research-cash-line"><span>Available paper cash</span><strong>{money(data.available_cents)}</strong><small>Actual buying power · not the adjusted research value</small></div>
           <section className="research-overview-list" aria-label="Open positions"><h4>Open positions</h4>{data.open_trades?.length?<TradeResultCards trades={data.open_trades} compact/>:<p>No open positions.</p>}</section>
           <section className="research-overview-list" aria-label="Recent trades"><h4>Recent trades</h4>{data.recent_trades?.length?<TradeResultCards trades={data.recent_trades} compact/>:<p>Completed trades will appear here.</p>}</section>
