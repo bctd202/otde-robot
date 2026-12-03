@@ -25,7 +25,7 @@ function MoneyChart({daily,field,title}:{daily:ForwardAccount['daily'];field:'ca
   </svg>;
 }
 
-export function ForwardPaperAccount(){
+export function ForwardPaperAccount({active=true}:{active?:boolean}){
   const [data,setData]=useState<ForwardAccount|null>(null);
   const [page,setPage]=useState(1);
   const [pane,setPane]=useState<'ACCOUNT'|'TRADES'|'DETAILS'|'EXCLUDED'>('ACCOUNT');
@@ -36,9 +36,10 @@ export function ForwardPaperAccount(){
   const tradeView=pane==='EXCLUDED'?'EXCLUDED':'INCLUDED';
   const simple=!!data?.research_view?.excluded_count;
   useEffect(()=>{
-    let active=true;
+    if(!active)return;
+    let mounted=true;
     const load=()=>getForwardPaperAccount(page,accountKey,tradeView).then(result=>{
-      if(!active)return;
+      if(!mounted)return;
       setAccounts(result.accounts??[]);
       if(result.status==='SCHEDULED'||result.status==='NOT_STARTED'){
         setData(null);setStatus(result.status==='SCHEDULED'
@@ -47,10 +48,10 @@ export function ForwardPaperAccount(){
       }
       if((result.status!=='ACTIVE'&&result.status!=='ARCHIVED')||!Array.isArray(result.events)||!result.policy)throw new Error('Invalid account response');
       setData(result);setError('');
-    }).catch(()=>{if(active)setError('Account update unavailable. Any figures below are the last saved response, not a live balance.')});
+    }).catch(()=>{if(mounted)setError('Account update unavailable. Any figures below are the last saved response, not a live balance.')});
     void load();const timer=window.setInterval(()=>{void load()},30000);
-    return()=>{active=false;window.clearInterval(timer)};
-  },[page,accountKey,tradeView]);
+    return()=>{mounted=false;window.clearInterval(timer)};
+  },[active,page,accountKey,tradeView]);
   return <section className="forward-account graph-panel" aria-label="Forward simulated cash account">
     <header><div><span>{simple?'MAIN · PAPER RESEARCH':'FORWARD CASH ACCOUNT · SIMULATED, NOT BROKER FILLS'}</span><h3>{simple?'Your results':'What could this account actually keep?'}</h3></div><strong>{data?`${money(data.policy.starting_cash_cents)} ${simple?'research baseline':'starting cash'}`:'New account'}</strong></header>
     {(!simple||pane==='DETAILS')&&<p>Both automated engines share this account. Lotto and manual trades stay separate. History filters and replay sliders below do not change it.</p>}
@@ -77,8 +78,8 @@ export function ForwardPaperAccount(){
       {pane==='ACCOUNT'&&<>
         {data.account_key==='tasty-capacity-ten-v1'&&data.closed_trade_daily?
           <><ClosedTradeChart daily={data.closed_trade_daily} asOf={data.as_of}/>
-            <details className="closed-trade-account-value"><summary>Account value and return</summary>
-              <AccountEquityChart key={data.account_key} account={data}/>
+            <details className="closed-trade-account-value"><summary>Account value · {data.equity_cents===null?'Incomplete':money(data.equity_cents)}</summary>
+              <AccountEquityChart key={data.account_key} account={{...data,research_view:null}}/>
             </details></>:
           <AccountEquityChart key={data.account_key} account={data}/>}
         {simple&&<><div className="research-cash-line"><span>Available paper cash</span><strong>{money(data.available_cents)}</strong><small>Actual buying power · not the adjusted research value</small></div>
@@ -95,7 +96,9 @@ export function ForwardPaperAccount(){
       {simple&&data.research_view!.included_manual_write_off_count>0&&pane!=='DETAILS'&&<p className="research-view-meta">{data.research_view!.included_manual_write_off_count} other manual assumption(s) remain included. See Account details.</p>}
       {pane!=='DETAILS'&&data.unpriced_positions-(data.expired_unresolved_count??0)>0&&<p className="execution-warning">Account result is incomplete: {data.unpriced_positions-(data.expired_unresolved_count??0)} held position(s) have unknown value—not zero. Open Account details for the preserved exposure.</p>}
       {pane==='TRADES'&&<><TradeResultCards trades={data.trades??[]}/><nav className="forward-pagination" aria-label="Paper trade pages"><button disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Previous trades</button><span>Page {data.trade_pagination?.page??1} of {data.trade_pagination?.pages??1}</span><button disabled={page>=(data.trade_pagination?.pages??1)} onClick={()=>setPage(value=>value+1)}>Next trades</button></nav></>}
-      {pane==='EXCLUDED'&&<section aria-label="Data exclusions archive"><h4>Excluded · missing exit data</h4><p>These trades are not scored in the research overview. Original entries, write-offs and cash records remain in Account details. Excluding them does not restore spending power or recreate skipped trades.</p><TradeResultCards trades={data.trades??[]}/></section>}
+      {pane==='EXCLUDED'&&<section aria-label="Data exclusions archive"><h4>Excluded · missing exit data</h4><p>These trades are not scored in the research overview. Original entries, write-offs and cash records remain in Account details. Excluding them does not restore spending power or recreate skipped trades.</p><TradeResultCards trades={data.trades??[]}/>
+        {data.research_view&&<details><summary>Included-trade research value</summary><AccountEquityChart account={data}/></details>}
+      </section>}
       {pane==='DETAILS'&&<>
       <div className="performance-metrics headline-metrics">
         {[

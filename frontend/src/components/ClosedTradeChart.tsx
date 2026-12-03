@@ -1,20 +1,17 @@
 import {useState} from 'react';
-import {formatDateOnly} from '../lib/dates';
+import {easternDateKey, formatDateOnly} from '../lib/dates';
 import type {ClosedTradeDay} from '../types';
 import './closed-trade-chart.css';
 
 const usd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', signDisplay: 'exceptZero'});
 const axisUsd = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD', maximumFractionDigits: 0});
-const easternDay = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
-});
 const money = (cents: number) => usd.format(cents / 100);
 const tone = (cents: number) => cents > 0 ? 'positive-text' : cents < 0 ? 'negative-text' : '';
 
 export function ClosedTradeChart({daily, asOf}: {daily: ClosedTradeDay[]; asOf: string}) {
   const [mode, setMode] = useState<'daily' | 'running'>('daily');
   const [selectedDate, setSelectedDate] = useState('');
-  const today = daily.find(day => day.date === easternDay.format(new Date(asOf)));
+  const today = daily.find(day => day.date === easternDateKey(asOf));
   const points = daily.reduce<(ClosedTradeDay & {cumulative: number})[]>((points, day) => {
     points.push({...day, cumulative: (points.at(-1)?.cumulative ?? 0) + day.net_cents});
     return points;

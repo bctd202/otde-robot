@@ -57,6 +57,7 @@
 .equity-inspect{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:.82rem;color:#b5c5d3}
 .equity-inspect input{flex:1;min-width:160px;min-height:44px;accent-color:#38ceb6}.equity-current{margin:.5rem 0}
 .equity-method,.equity-empty{color:#c3d1dc;line-height:1.6}
+.equity-observation{display:flex;gap:.5rem 1rem;flex-wrap:wrap;align-items:center;color:#c3d1dc;font-size:.85rem}
 .forward-account summary{cursor:pointer;padding:.55rem 0}
 .forward-account h4{margin:1.3rem 0 .5rem}
 .forward-ledger-scroll{overflow-x:auto;max-width:100%}

@@ -20,6 +20,9 @@ const easternTime=new Intl.DateTimeFormat('en-US',{
 const easternDateTime=new Intl.DateTimeFormat('en-US',{
   timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short',
 });
+const easternDay=new Intl.DateTimeFormat('en-CA',{
+  timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',
+});
 
 const API_DATETIME_WITHOUT_ZONE=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?$/;
 
@@ -41,4 +44,9 @@ export function formatEasternDateTime(value:string|Date|null|undefined):string {
   if(!value)return '—';
   const date=parseApiTimestamp(value);
   return date?easternDateTime.format(date):String(value);
+}
+
+export function easternDateKey(value:string):string {
+  const date=parseApiTimestamp(value);
+  return date?easternDay.format(date):'';
 }

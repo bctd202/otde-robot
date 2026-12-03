@@ -1,6 +1,13 @@
 .account-directory{margin:1rem 0;padding:1rem;border:1px solid #39536a;border-radius:1rem;background:#0b1523;color:#e4eff7;overflow-wrap:anywhere}
 .account-directory header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.8rem}.account-directory h2{margin:0;font-size:1.1rem;color:#e4eff7}.account-directory header>span{color:#b5c5d3;font-size:.8rem}
-.account-directory .account-directory-main a{border-color:#60ead4;background:#12332f}.account-directory-note{font-size:.85rem}
+.account-directory .account-directory-main a{border-color:#60ead4;background:#12332f}
+.main-account-results{margin-bottom:.75rem}
+.main-account-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem;margin:.25rem 0 .55rem}
+.main-account-metrics div{border:1px solid #39536a;border-radius:.75rem;padding:.75rem;background:#122338}
+.main-account-metrics dt{font-size:.85rem;color:#d7e5f0}
+.main-account-metrics dd{display:grid;gap:.25rem;margin:.25rem 0 0}
+.main-account-metrics strong{font-size:clamp(1.25rem,3vw,1.8rem);font-weight:750;font-variant-numeric:tabular-nums}
+.main-account-results small{color:#b5c5d3;font-size:.78rem}
 .account-directory details{border:0;border-top:1px solid #39536a;padding:.65rem 0 0;margin:.65rem 0 0}
 .account-directory summary{cursor:pointer;font-weight:700;min-height:44px;line-height:1.7}.account-directory summary span{display:inline-block;margin-left:1rem;color:#60ead4;font-weight:400}
 .account-directory p{color:#b5c5d3;line-height:1.6}.account-directory h3{color:#e4eff7;font-size:1rem;margin:1rem 0 .5rem}
