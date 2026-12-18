@@ -207,6 +207,10 @@ export interface ForwardAccount {
   known_liquidation_cents:number;unpriced_positions:number;unpriced_debit_cents:number;equity_cents:number|null;
   equity_history?:{baseline_cents:number;started_at:string|null;daily:AccountEquityPoint[];intraday:AccountEquityPoint[];basis:string};
   daily:{date:string;cash_cents:number;realized_cents:number}[];
+  spread_shadow?:{
+    started_at:string; entries:number; unknown:number; saved_cents:number; missed_cents:number;
+    flagged:{id:number;ticker:string;symbol:string;at:string;spread:number;status:string;pnl:number|null}[];
+  };
   closed_trade_daily?:ClosedTradeDay[];
   positions:{id:number;status:string;option_symbol:string;entry_debit_cents?:number;reason?:string;settles_at?:string|null;exit_requested_at?:string}[];
   events:{id:number;kind:string;at:string;settled_cents:number;unsettled_cents:number;fee_cents:number;realized_cents:number;detail:{ticker?:string;reason?:string;[key:string]:unknown}}[];
