@@ -177,7 +177,7 @@ def test_collection_never_requests_data_and_existing_study_hash_is_unchanged(db)
         def option_chain(self,*_):raise AssertionError('No provider request allowed')
     review.advance(db,CacheOnly(at,bid=.34,ask=.44),now=at)
     assert review.summary(db)['collection']=='CACHE_ONLY_NO_ADDITIONAL_REQUESTS'
-    assert code_hash()=='4fe8e0a500a9d2440e6e0de0bb93bcd46f7c006abf78710618298318ec14cc57'
+    assert code_hash()=='c492afaa295026a27249b9494ca4ad3bb3856d677172738d76771d1a7e966177'
 
 
 def test_open_or_missing_outcome_stays_in_denominator(db):

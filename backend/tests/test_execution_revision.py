@@ -94,3 +94,26 @@ def test_pre_repair_position_keeps_legacy_deadline(db):
     later=trades[0].exit_at+timedelta(seconds=188)
     expanded.advance_account(db,AllQuotes(later),now=later)
     assert p.status=='UNPRICED'
+
+
+def test_missing_candles_still_request_later_verified_option_exit(db):
+    activate(db); trades=discover(db); fill(db)
+    cutoff = START.astimezone(expanded.NY).replace(hour=15,minute=46,second=0,microsecond=0)
+    expanded.advance_account(db,None,now=cutoff-timedelta(seconds=1))
+    position=db.scalar(select(ForwardPaperPosition))
+    assert 'exit_requested_at' not in position.detail
+    expanded.advance_account(db,AllQuotes(cutoff),now=cutoff)
+    assert position.status=='OPEN' and position.detail['exit_reason']=='CLOCK_TIMED_EXIT'
+    trades[0].exit_reason='DATA_GAP'
+    later=cutoff+timedelta(minutes=1)
+    expanded.advance_account(db,AllQuotes(later),now=later)
+    assert position.status=='UNSETTLED' and trades[0].result_r is None
+    assert position.detail['exit_reason']=='CLOCK_TIMED_EXIT'
+
+
+def test_missed_clock_exit_window_cannot_be_backfilled(db):
+    activate(db); discover(db); fill(db)
+    late=START.astimezone(expanded.NY).replace(hour=15,minute=51,second=0)
+    expanded.advance_account(db,AllQuotes(late),now=late)
+    position=db.scalar(select(ForwardPaperPosition))
+    assert position.status=='UNPRICED' and 'sale_cents' not in position.detail

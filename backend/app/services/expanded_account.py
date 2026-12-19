@@ -25,6 +25,7 @@ from app.services import paper_lifecycle as lifecycle
 from app.services.cost_model import from_policy, entry_premium_cents, exit_premium_cents
 from app.services.paper_writeoffs import adjustment_summary
 from app.services import main_spread_shadow, research_exclusions
+from app.services.performance import MISSING_CUTOFF_CANDLE
 from app.services.result_model import exit_completed_at, entry_evidence_current
 
 KEY = "tasty-capacity-ten-v1"
@@ -250,12 +251,24 @@ def advance_account(db: Session, provider=None, *, now: datetime | None = None) 
         quote_provider = ExitEvidenceProvider(provider) if repaired and provider is not None else provider
         end_day = min(mark.expiration, mark.trading_date)
         end = datetime.combine(end_day, market_close(end_day), NY)
+        # The usual timed exit becomes actionable after the close-minus-15
+        # candle completes. A missing candle cannot price underlying R, but
+        # the clock can still request a prospective sale of a held option.
+        cutoff_completed_at = end - timedelta(minutes=15) + timedelta(minutes=1)
+        cutoff_gap = (row.exit_reason == "DATA_GAP" and
+                      (row.condition_snapshot or {}).get("analytics_data_quality", {}).get("reason")
+                      == MISSING_CUTOFF_CANDLE)
+        clock_exit = (detail.get("exit_reason") == "CLOCK_TIMED_EXIT" or
+                      (repaired and mark.strategy_mode == "ONE_MIN_0DTE"
+                       and not detail.get("exit_requested_at")
+                       and (row.exit_reason == "OPEN" or cutoff_gap)
+                       and cutoff_completed_at <= now < end))
         # Do not invent expiry/assignment or recovery fills following an outage.
-        if now >= end or row.exit_reason == "DATA_GAP":
+        if now >= end or (row.exit_reason == "DATA_GAP" and not clock_exit):
             detail["reason"] = "No verified exit before session end or underlying data gap; debit remains at risk"
             position.status = "UNPRICED"
-        elif row.exit_reason != "OPEN":
-            event_end = exit_completed_at(row)
+        elif clock_exit or row.exit_reason != "OPEN":
+            event_end = cutoff_completed_at if clock_exit else exit_completed_at(row)
             if repaired and event_end is not None and now < event_end:
                 continue
             # Legacy positions retain their original deadline semantics. New
@@ -275,11 +288,11 @@ def advance_account(db: Session, provider=None, *, now: datetime | None = None) 
                 continue
             if not detail.get("exit_requested_at"):
                 detail["exit_requested_at"] = now.isoformat()
-                detail["exit_reason"] = row.exit_reason
+                detail["exit_reason"] = "CLOCK_TIMED_EXIT" if clock_exit else row.exit_reason
                 if repaired:
                     detail['exit_event_completed_at'] = event_end.isoformat() if event_end else None
                 _event(db, "EXIT_REQUEST", f"{position.id}:exit-request", now,
-                       detail={"position_id": position.id, "ticker": detail["ticker"], "reason": row.exit_reason})
+                       detail={"position_id": position.id, "ticker": detail["ticker"], "reason": detail["exit_reason"]})
             requested = datetime.fromisoformat(detail["exit_requested_at"])
             if now > requested + timedelta(seconds=policy["exit_deadline_seconds"]):
                 position.status = "UNPRICED"

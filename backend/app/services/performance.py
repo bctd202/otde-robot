@@ -22,6 +22,7 @@ from app.services.cost_model import (DEFAULT_ROUND_TRIP_COMMISSION, DEFAULT_ROUN
 
 NY = ZoneInfo("America/New_York")
 SESSION_CUTOFF = time(15, 45)
+MISSING_CUTOFF_CANDLE = "No completed same-session candle reached the 15:45 ET cutoff"
 STRATEGY_VERSION = "parlay-v1"
 STRATEGY_SNAPSHOT = {
     "engine": "app.services.parlay.evaluate_underlying_setup",
@@ -95,7 +96,7 @@ def automated_origin(row: SignalPerformance) -> bool:
 
 
 def _mark_data_gap(row: SignalPerformance, observed_at: datetime,
-                   reason: str = "No completed same-session candle reached the 15:45 ET cutoff") -> None:
+                   reason: str = MISSING_CUTOFF_CANDLE) -> None:
     row.exit_reason = "DATA_GAP"
     row.result_r = None
     row.result_return_pct = None

@@ -80,6 +80,10 @@ export function ForwardPaperAccount({active=true}:{active?:boolean}){
         {data.account_key==='tasty-capacity-ten-v1'&&data.spread_shadow&&<SpreadShadow test={data.spread_shadow}/>}
         {data.account_key==='tasty-capacity-ten-v1'&&data.closed_trade_daily?
           <><ClosedTradeChart daily={data.closed_trade_daily} asOf={data.as_of}/>
+            {!!data.unresolved_expirations?.length&&<p className="execution-warning">
+              Exit proceeds unknown · {data.unresolved_expirations.map(trade=>trade.option_symbol??trade.ticker).join(', ')}.
+              {' '}These positions are outside the closed-trade chart.
+            </p>}
             <details className="closed-trade-account-value"><summary>Account value · {data.equity_cents===null?'Incomplete':money(data.equity_cents)}</summary>
               <AccountEquityChart key={data.account_key} account={{...data,research_view:null}}/>
             </details></>:

@@ -354,6 +354,7 @@ class TastytradeMarketDataProvider:
         self._candle_cached_at = datetime.min.replace(tzinfo=timezone.utc)
         self._candle_condition = Condition(RLock())
         self._candle_stream_lock = RLock()
+        self._next_stream_renewal = 0.0
         self._candle_generation = 0
         self._candle_stream: DXLinkCandleStreamClient | None = None
         self._candle_stream_day: date | None = None
@@ -537,9 +538,21 @@ class TastytradeMarketDataProvider:
     def _rotate_candle_stream(self) -> None:
         trading_day = _latest_market_date()
         current = self._candle_stream
-        if current is not None and self._candle_stream_day == trading_day:
-            current.start()
-            return
+        same_session = current is not None and self._candle_stream_day == trading_day
+        credentials = None
+        if same_session and current is not None:
+            health = current.health()
+            if (health.get("connected") or health.get("disconnects", 0) < 3
+                    or monotonic() < self._next_stream_renewal):
+                current.start()
+                return
+            # The socket retries its original URL/token. Repeated disconnects need
+            # a fresh ticket; throttle REST attempts even if the renewal fails.
+            self._next_stream_renewal = monotonic() + 120
+            self._quote_expires_at = datetime.min.replace(tzinfo=timezone.utc)
+            credentials = self._quote_credentials()
+            if credentials is None:
+                return
         # Invalidate callbacks before stopping the old thread. Do not hold the
         # condition while joining: its callback may be waiting for that lock.
         with self._candle_condition:
@@ -547,12 +560,13 @@ class TastytradeMarketDataProvider:
             generation = self._candle_generation
             self._candle_stream = None
             self._candle_stream_day = trading_day
-            self._candle_cache.clear()
-            self._candle_cached_at = datetime.min.replace(tzinfo=timezone.utc)
+            if not same_session:
+                self._candle_cache.clear()
+                self._candle_cached_at = datetime.min.replace(tzinfo=timezone.utc)
             self._candle_warmup_attempted = False
         if current is not None:
             current.stop()
-        credentials = self._quote_credentials()
+        credentials = credentials or self._quote_credentials()
         if credentials is None:
             return
         url, token = credentials

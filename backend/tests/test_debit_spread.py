@@ -204,7 +204,7 @@ def test_restart_idempotent_read_nonmutation_and_protected_sources():
         for _ in range(2):sp.summary(db,now=START+timedelta(seconds=2))
         assert changes==db.connection().connection.driver_connection.total_changes
         assert db.scalar(select(func.count()).select_from(DebitSpreadEvent))==before
-    assert code_hash()=='4fe8e0a500a9d2440e6e0de0bb93bcd46f7c006abf78710618298318ec14cc57'
+    assert code_hash()=='c492afaa295026a27249b9494ca4ad3bb3856d677172738d76771d1a7e966177'
 
 
 

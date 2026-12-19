@@ -194,3 +194,17 @@ def test_candle_rollover_clears_history_and_rejects_late_old_stream(monkeypatch,
     streams[1].on_events([event(second, close=999)])
     streams[2].on_events([event(second, close=103)])
     assert market.candles("SPY")[0].close == 103
+
+
+def test_repeated_disconnects_replace_socket_with_renewed_credentials(monkeypatch):
+    market=TastytradeMarketDataProvider('id','secret','refresh','https://example.com','test/1',
+                                         candle_stream_factory=FakeCandleStream)
+    credentials=iter([('wss://first','first'),('wss://second','second')])
+    monkeypatch.setattr(market,'_quote_credentials',lambda:next(credentials))
+    market.start()
+    old=market._candle_stream
+    monkeypatch.setattr(old,'health',lambda:{'connected':False,'disconnects':3})
+    market.start()
+    assert old.stopped and market._candle_stream is not old
+    monkeypatch.setattr(market._candle_stream,'health',lambda:{'connected':False,'disconnects':3})
+    market.start()  # Another call in the same scan must not request a third ticket.
