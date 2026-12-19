@@ -19,3 +19,9 @@ def test_prospective_impact_preserves_pending_and_ignores_older_entry_exits():
     assert [r["id"] for r in result["flagged"]] == [6, 5, 4, 2]
     assert [r["status"] for r in result["flagged"]] == ["Manual write-off", "Pending", "Closed", "Closed"]
     assert (result["saved_cents"], result["missed_cents"]) == (700, 300)
+
+
+def test_unknown_closed_spread_is_counted_on_eastern_exit_day():
+    at = datetime(2026, 12, 19, 0, 10, tzinfo=timezone.utc)
+    rows = [(kind, 2, "SPY", "contract", at, None, None, 800) for kind in ("ENTRY", "EXIT")]
+    assert summary(SimpleNamespace(execute=lambda stmt: rows))["unknown_closes"] == {"2026-12-18": 1}

@@ -1,5 +1,9 @@
 """Read the prospective spread comparison from the main account's immutable events."""
+from collections import Counter
 from decimal import Decimal
+
+from app.services.market_calendar import NY
+from app.services.option_research import utc
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +28,7 @@ def summary(db: Session) -> dict:
     ).where(event.account_key == ACCOUNT, event.id > START_EVENT_ID,
             event.kind.in_(("ENTRY", "EXIT", "MANUAL_WRITE_OFF"))).order_by(event.id))
     entries: dict[int, dict] = {}
+    unknown_closes: Counter[str] = Counter()
     for kind, pid, ticker, symbol, at, bid, ask, pnl in rows:
         if kind == "ENTRY":
             spread = None
@@ -33,10 +38,12 @@ def summary(db: Session) -> dict:
             entries[pid] = dict(id=pid, ticker=ticker, symbol=symbol, at=at, spread=float(spread) if spread is not None else None,
                                 flagged=spread is not None and spread >= 10, status="Pending", pnl=None)
         elif pid in entries:
-            entries[pid].update(status="Closed" if kind == "EXIT" else "Manual write-off", pnl=pnl)
+            if kind == "EXIT" and entries[pid]["spread"] is None:
+                unknown_closes[utc(at).astimezone(NY).date().isoformat()] += 1
+            entries[pid].update(outcome_at=utc(at), status="Closed" if kind == "EXIT" else "Manual write-off", pnl=pnl)
     flagged = [row for row in reversed(list(entries.values())) if row["flagged"]]
     closed = [row["pnl"] for row in flagged if row["status"] == "Closed"]
     return dict(started_at=STARTED_AT, entries=len(entries), flagged=flagged,
-                unknown=sum(row["spread"] is None for row in entries.values()),
+                unknown_closes=dict(unknown_closes), unknown=sum(row["spread"] is None for row in entries.values()),
                 saved_cents=-sum(min(pnl, 0) for pnl in closed),
                 missed_cents=sum(max(pnl, 0) for pnl in closed))

@@ -209,7 +209,8 @@ export interface ForwardAccount {
   daily:{date:string;cash_cents:number;realized_cents:number}[];
   spread_shadow?:{
     started_at:string; entries:number; unknown:number; saved_cents:number; missed_cents:number;
-    flagged:{id:number;ticker:string;symbol:string;at:string;spread:number;status:string;pnl:number|null}[];
+    unknown_closes?:Record<string,number>;
+    flagged:{outcome_at?:string;id:number;ticker:string;symbol:string;at:string;spread:number;status:string;pnl:number|null}[];
   };
   closed_trade_daily?:ClosedTradeDay[];
   positions:{id:number;status:string;option_symbol:string;entry_debit_cents?:number;reason?:string;settles_at?:string|null;exit_requested_at?:string}[];

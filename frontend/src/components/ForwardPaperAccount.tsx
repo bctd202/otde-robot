@@ -77,7 +77,7 @@ export function ForwardPaperAccount({active=true}:{active?:boolean}){
         <p>Completed simulated trades: {money(data.confirmed_realized_cents??data.realized_cents+data.write_off_adjustments.loss_cents)} net P/L. Including manual write-offs: {money(data.realized_cents)}. Neither is a fully verified total account return.</p>
       </aside>}
       {pane==='ACCOUNT'&&<>
-        {data.account_key==='tasty-capacity-ten-v1'&&data.spread_shadow&&<SpreadShadow test={data.spread_shadow}/>}
+        {data.account_key==='tasty-capacity-ten-v1'&&data.spread_shadow&&<SpreadShadow test={data.spread_shadow} daily={data.closed_trade_daily??[]} asOf={data.as_of}/>}
         {data.account_key==='tasty-capacity-ten-v1'&&data.closed_trade_daily?
           <><ClosedTradeChart daily={data.closed_trade_daily} asOf={data.as_of}/>
             {!!data.unresolved_expirations?.length&&<p className="execution-warning">
