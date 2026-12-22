@@ -1,0 +1,24 @@
+.daily-rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .75rem;
+  margin-top: .75rem;
+}
+.daily-rule {
+  min-width: 0;
+  padding: .9rem;
+  border: 1px solid #294052;
+  border-radius: .8rem;
+  background: #0d1828;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.daily-rule h4 { margin: 0 0 .35rem; }
+.daily-rule summary { padding: .7rem 0; cursor: pointer; color: #a6d6ed; }
+.daily-rule ul { padding-left: 1rem; }
+.rule-baseline strong, .rule-total { font-size: 1.35rem; color: #f3f7fb; }
+.rule-total, .rule-impact { display: block; }
+.rule-impact[data-sign="1"] { color: #5eead4; }
+.rule-impact[data-sign="-1"] { color: #ff8293; }
+.rule-trade { border-top: 1px solid #294052; padding: .6rem 0; }
+.rule-trade small { color: #adc0d2; }

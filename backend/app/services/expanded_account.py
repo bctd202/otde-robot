@@ -24,7 +24,7 @@ from app.services.execution_revision import VERSION as EXECUTION_VERSION, ExitEv
 from app.services import paper_lifecycle as lifecycle
 from app.services.cost_model import from_policy, entry_premium_cents, exit_premium_cents
 from app.services.paper_writeoffs import adjustment_summary
-from app.services import main_spread_shadow, research_exclusions
+from app.services import loser_shadow, main_spread_shadow, research_exclusions
 from app.services.performance import MISSING_CUTOFF_CANDLE
 from app.services.result_model import exit_completed_at, entry_evidence_current
 
@@ -550,6 +550,7 @@ def account_summary(db: Session, *, page: int = 1, account_key: str = KEY,
         "equity_history": _adjusted_equity_history(db, account, adjustments),
         "daily": list(daily.values()),
         "spread_shadow": main_spread_shadow.summary(db),
+        "loser_shadow": loser_shadow.summary(db, account.policy, now),
         "closed_trade_daily": [closed_by_day[day] for day in sorted(closed_by_day)],
         "positions": [describe(p) for p in active if p.status != lifecycle.ENDED_UNRESOLVED],
         "trades": [trade(p) for p in trades],

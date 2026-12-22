@@ -207,6 +207,15 @@ export interface ForwardAccount {
   known_liquidation_cents:number;unpriced_positions:number;unpriced_debit_cents:number;equity_cents:number|null;
   equity_history?:{baseline_cents:number;started_at:string|null;daily:AccountEquityPoint[];intraday:AccountEquityPoint[];basis:string};
   daily:{date:string;cash_cents:number;realized_cents:number}[];
+  loser_shadow?:{
+    started_at:string;
+    trades:{
+      id:number; ticker:string; symbol:string; at:string; outcome_at:string|null;
+      outcome:'Open'|'Closed'|'Manual write-off'|'Unknown exit'; status:string;
+      actual_cents:number|null; shadow_cents?:number; difference_cents?:number;
+      checked_at?:string; check_cents?:number; shadow_at?:string;
+    }[];
+  };
   spread_shadow?:{
     started_at:string; entries:number; unknown:number; saved_cents:number; missed_cents:number;
     unknown_closes?:Record<string,number>;
