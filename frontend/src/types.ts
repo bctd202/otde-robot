@@ -245,6 +245,7 @@ export interface LottoDirectionResult {
 }
 export interface LottoTrialActive extends Pick<ForwardAccount,'account_key'|'as_of'|'processed_at'|'equity_cents'|'equity_history'> {
   status:'ACTIVE';accounts:LottoTrialChoice[];policy:{starting_cash_cents:number;[key:string]:unknown};
+  slots_free?:number;slots_used?:number;slot_limit?:number;expired_unknown_count?:number;expired_debit_cents?:number;
   accepting_new_discoveries?:boolean;reserved_closing_costs_cents?:number;
   settled_cents:number;unsettled_cents:number;realized_cents:number;unpriced_positions:number;
   direction_breakdown:LottoDirectionResult[];

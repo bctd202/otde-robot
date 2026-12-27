@@ -15,8 +15,11 @@ these balances as one portfolio.
 - Existing costs: $1 slippage per contract on each side, $1.50 opening costs, $0.50 closing
   costs. A $1.00 ask costs $102.50 to enter and requires another $0.50 of reserved cash.
 - No separate daily spending cap. No use of unsettled proceeds.
-- Up to five occupied slots per account. Pending entries and unknown exits consume slots.
-  Closing costs for every held/unknown position are reserved before admitting another fill.
+- Up to five occupied slots per account. Pending entries and active contracts consume slots.
+  At the scheduled exchange close, matching 0DTE tracker and contract records release
+  the slot and unused closing fee reserve. Missing or conflicting expiry evidence
+  keeps the slot reserved. Unknown proceeds keep equity incomplete and the original
+  entry debit stays spent. Both multi-position trials use this rule from Dec 27, 2026.
 - One selected contract per ticker/day across calls and puts; no simultaneous call and put
   on the same ticker. Multiple different tickers can be active together.
 - Deterministic discovery ordering and score/spread rules are retained. The collector still

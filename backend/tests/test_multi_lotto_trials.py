@@ -208,3 +208,52 @@ def test_multi_exit_variants_remain_independent_and_later_quote_only(db):
     assert pos(db, row.id).status == 'UNSETTLED'
     assert pos(db, row.id, 'trail40').status == 'OPEN'
     assert pos(db, row.id).detail['net_pnl_cents'] == 5600
+
+
+@pytest.mark.parametrize("day,close_hour", [(NOW, 20), (NOW.replace(month=12, day=24, hour=15), 18)])
+def test_verified_expiry_releases_slots_without_pricing_or_refunding(db, day, close_hour):
+    activate_multi_trials(db, now=day)
+    old = [candidate(db, f"OLD{i}", now=day) for i in range(3)]
+    advance_lotto_trials(db, now=day)
+    for row in old:
+        quote(db, row, day + timedelta(minutes=1))
+    advance_lotto_trials(db, now=day + timedelta(minutes=1))
+    close = day.replace(hour=close_hour, minute=0)
+    advance_lotto_trials(db, now=close - timedelta(minutes=5))
+    advance_lotto_trials(db, now=close - timedelta(seconds=1))
+    db.commit()
+    for rule in ("fixed5", "trail40"):
+        key = multi_key(rule)
+        before = lotto_trial_summary(db, key, now=close - timedelta(seconds=1))
+        assert before["slots_free"] == 2 and before["reserved_closing_costs_cents"] == 150
+        after = lotto_trial_summary(db, key, now=close)
+        assert after["slots_free"] == 5 and after["reserved_closing_costs_cents"] == 0
+        assert after["expired_unknown_count"] == after["unpriced_positions"] == 3
+        assert after["expired_debit_cents"] == 6750 and after["equity_cents"] is None
+        assert all(t["capacity_released"] and t["status"] == "UNPRICED" for t in after["trades"])
+        assert balance(db, key) == (43250, 0, 0)
+        assert not (db.new or db.deleted or db.dirty)
+    db.expire_all()
+    next_day = day + timedelta(days=1 if day == NOW else 4)
+    fresh = [candidate(db, f"NEW{i}", now=next_day) for i in range(6)]
+    advance_lotto_trials(db, now=next_day)
+    for row in fresh:
+        quote(db, row, next_day + timedelta(minutes=1))
+    advance_lotto_trials(db, now=next_day + timedelta(minutes=1))
+    for rule in ("fixed5", "trail40"):
+        assert sum(pos(db, row.id, rule).status == "OPEN" for row in fresh) == 5
+        assert all(pos(db, row.id, rule).status == "UNPRICED" for row in old)
+        assert balance(db, multi_key(rule)) == (32000, 0, 0)
+
+
+def test_conflicting_expiry_keeps_slot_reserved(db):
+    activate_multi_trials(db, now=NOW)
+    row = candidate(db)
+    advance_lotto_trials(db, now=NOW)
+    quote(db, row, NOW + timedelta(minutes=1))
+    advance_lotto_trials(db, now=NOW + timedelta(minutes=1))
+    row.expiration += timedelta(days=1)
+    advance_lotto_trials(db, now=NOW + timedelta(hours=7))
+    result = lotto_trial_summary(db, multi_key("fixed5"), now=NOW + timedelta(hours=7))
+    assert result["slots_free"] == 4 and result["expired_unknown_count"] == 0
+    assert result["reserved_closing_costs_cents"] == 50

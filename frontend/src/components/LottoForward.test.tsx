@@ -109,3 +109,14 @@ test('planned multi-position accounts cannot appear active or funded',async()=>{
   await screen.findByText(/Not activated — requires explicit approval/);
   expect(screen.queryByRole('region',{name:'Account value and percentage return'})).not.toBeInTheDocument();
 });
+
+test('expired unknowns retain their debit and release all five slots',async()=>{
+  const multi={key:'multi',generation:'multi',scope:'combined',label:'Multi'};
+  const result={...active,accounts:[multi],account_key:multi.key,equity_cents:null,
+    slots_free:5,slot_limit:5,slots_used:0,unpriced_positions:3,expired_unknown_count:3,expired_debit_cents:9150};
+  vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response(JSON.stringify(result)));
+  render(<LottoForward onInspect={()=>{}}/>);
+  await screen.findByText('5 of 5 slots available');
+  expect(screen.getByText(/3 expired with unknown exits.*\$91.50/)).toBeInTheDocument();
+  expect(screen.queryByText(/still occupy slots/)).not.toBeInTheDocument();
+});

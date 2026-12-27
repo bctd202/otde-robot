@@ -27,6 +27,7 @@ export function LottoForward({onInspect}:{onInspect:(id:string)=>void}){
   const isMulti=choices.find(a=>a.key===selectedKey)?.generation==='multi';
   const mainChoices=choices.filter(a=>a.scope==='combined'&&(isMulti?a.generation==='multi':a.generation!=='multi'));
   const otherChoices=choices.filter(a=>!mainChoices.includes(a));
+  const expired=data?.status==='ACTIVE'?data.expired_unknown_count??0:0;
   return <section className="forward-account graph-panel" aria-label="Forward lotto paper accounts">
     <h3>What did the lotto rules actually keep?</h3><p>Two exit-rule experiments: 5× trigger versus a 40% trail after 2×. Each starts with $500 shared by calls and puts. Never add these balances together. No brokerage orders.</p>
     <details className="shared-account-rules"><summary>Shared account limits &amp; modeled costs</summary><p>{isMulti?'New version: up to five simultaneous positions across calls and puts. Maximum $100 premium per standard contract ($1.00 quote), excluding fees and slippage. No daily spending cap. Available settled cash and reserved closing costs still limit purchases.':'Original version: one open idea across calls and puts, $50 all-in entry limit and a combined $100 daily all-in cap.'} One contract per ticker/day. The two exit rules run independently, so later entries can differ. Model: $1.50 opening costs, $0.50 closing costs, plus 1¢ premium slippage each side.</p><p>Cheap contracts can lose their entire premium; multiple positions add to total account exposure.</p></details>
@@ -42,7 +43,13 @@ export function LottoForward({onInspect}:{onInspect:(id:string)=>void}){
         {isMulti&&<button aria-current={pane==='LAB'?'page':undefined} onClick={()=>setPane('LAB')}>Skipped Plays Lab</button>}
       </nav>
       {data.accepting_new_discoveries===false&&<p>Previous experiment: no new discoveries are accepted. Existing positions continue under their original rules.</p>}
-      {data.unpriced_positions>0&&<p className="execution-warning">{data.unpriced_positions} position(s) have unknown liquidation value. They still consume capital and position slots; closed winners alone are not the account result.</p>}
+      {isMulti&&data.slots_free!=null&&<p><strong>{data.slots_free} of {data.slot_limit} slots available</strong> · {data.slots_used} in use</p>}
+      {expired>0&&<p className="execution-warning">
+        {expired} expired with unknown exits. Slots released. ${((data.expired_debit_cents??0)/100).toFixed(2)} in entry costs remains deducted. Total account value is incomplete.
+      </p>}
+      {data.unpriced_positions>expired&&<p className="execution-warning">
+        {data.unpriced_positions-expired} position(s) have unknown liquidation value and still occupy slots.
+      </p>}
       {pane==='LAB'?<SkippedPlaysLab key={data.account_key} account={data.account_key} onInspect={onInspect}/>:pane==='BALANCE'?<><AccountEquityChart key={data.account_key} account={data}/>
         <section aria-label="Calls versus puts breakdown"><h4>What did calls and puts contribute?</h4>
           <p>Closed-trade net P/L after modeled costs, across the entire selected account. Open and unknown trades are not included in these P/L figures; these are not separate account balances.</p>

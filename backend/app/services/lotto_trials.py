@@ -219,6 +219,32 @@ def _advance_exits(db, account, positions, now):
     db.flush()
 
 
+def _expired_ids(db, positions, now: datetime) -> set[int]:
+    """Release only verified same-day contracts. The ledger still carries their unknown value."""
+    held = {p.tracker_id: p for p in positions
+            if p.status in HELD and p.account_key.startswith(MULTI_PREFIX)}
+    if not held:
+        return set()
+    trackers = db.scalars(select(LotteryTracker).where(LotteryTracker.id.in_(held)))
+    expired = set()
+    for tracker in trackers:
+        position = held[tracker.id]
+        expiry = tracker.expiration
+        if (expiry == tracker.trading_date and position.detail.get("date") == expiry.isoformat()
+                and position.detail.get("option_symbol") == tracker.option_symbol
+                and now >= datetime.combine(expiry, market_close(expiry), NY)):
+            expired.add(position.id)
+    return expired
+
+
+def _slot_count(positions, expired: set[int]) -> int:
+    return sum(p.status in (*HELD, "PENDING_ENTRY") and p.id not in expired for p in positions)
+
+
+def _closing_reserve(positions, expired: set[int], policy: dict) -> int:
+    return sum(p.status in HELD and p.id not in expired for p in positions) * policy["exit_fee_cents"]
+
+
 def _paired_entries(db, accounts, positions, now, *, allow_discovery=True):
     first = accounts[0]
     p = first.policy
@@ -232,6 +258,7 @@ def _paired_entries(db, accounts, positions, now, *, allow_discovery=True):
                     pos.detail = {**pos.detail, "reason": "Entry session ended"}
                     event(db, account.key, "SKIP", f"skip:{pos.id}", now, detail={"position_id": pos.id, **pos.detail})
         return
+    expired = {key: _expired_ids(db, rows, now) for key, rows in positions.items()}
     seen = {pos.tracker_id for pos in positions[first.key]}
     rights = ("call", "put") if p["right"] == "both" else (p["right"],)
     shared = p["right"] == "both"
@@ -259,9 +286,8 @@ def _paired_entries(db, accounts, positions, now, *, allow_discovery=True):
             reason = "Discovery is too old; no catch-up entries after a restart"
         elif now >= close-timedelta(minutes=15):
             reason = "No new entries in final 15 minutes"
-        elif any(sum(pos.status in (*HELD, "PENDING_ENTRY") for pos in rows) >= p["max_positions"]
-                 for rows in positions.values()):
-            reason = ("All five account slots occupied, including pending entries and unknown exits"
+        elif any(_slot_count(rows, expired[key]) >= p["max_positions"] for key, rows in positions.items()):
+            reason = ("All five account slots occupied, including pending entries and unresolved active contracts"
                       if "max_contract_premium_cents" in p else
                       "Shared account already holds a CALL or PUT idea" if shared else
                       "Paired comparison already holds an idea in this direction")
@@ -305,7 +331,7 @@ def _paired_entries(db, accounts, positions, now, *, allow_discovery=True):
                     spent = sum(row.detail.get("entry_debit_cents", 0)+p["exit_fee_cents"]
                         for row in positions[account.key] if row.detail.get("entry_debit_cents") is not None
                         and row.detail["date"] == day.isoformat())
-                    reserved = (sum(row.status in HELD for row in positions[account.key])*p["exit_fee_cents"]
+                    reserved = (_closing_reserve(positions[account.key], expired[account.key], p)
                                 if "max_contract_premium_cents" in p else 0)
                     if balance(db, account.key)[0]-reserved < debit+p["exit_fee_cents"]:
                         reason = "Shared account lacks settled cash" if shared else "Paired account lacks settled cash"
@@ -415,6 +441,8 @@ def lotto_trial_summary(db: Session, key: str | None = None, page: int = 1, *, n
                 "account_key": selected_key, "accounts": catalogue, "scheduled_start": start.isoformat()}
     positions = list(db.scalars(select(LottoTrialPosition).where(LottoTrialPosition.account_key == account.key)
                                 .order_by(LottoTrialPosition.id.desc())))
+    expired = _expired_ids(db, positions, now)
+    used = _slot_count(positions, expired)
     visible = [p for p in positions if view == "ALL"
                or (view == "ENTERED" and p.detail.get("entry_debit_cents") is not None)
                or (view == "PENDING" and p.status == "PENDING_ENTRY")
@@ -437,12 +465,18 @@ def lotto_trial_summary(db: Session, key: str | None = None, page: int = 1, *, n
         "activated_at": utc(account.activated_at).isoformat(), "processed_at": utc(account.processed_at).isoformat(),
         "as_of": now.isoformat(), "policy": account.policy, **equity(db, account, positions, now),
         "accepting_new_discoveries": selected_key in multi_keys or not multi_trials_active(db, now),
-        "reserved_closing_costs_cents": sum(p.status in HELD for p in positions)*account.policy["exit_fee_cents"],
+        "reserved_closing_costs_cents": _closing_reserve(positions, expired, account.policy),
+        "slots_free": max(0, account.policy["max_positions"] - used),
+        "slots_used": used, "slot_limit": account.policy["max_positions"],
+        "expired_unknown_count": len(expired),
+        "expired_debit_cents": sum(p.detail["entry_debit_cents"] for p in positions if p.id in expired),
         "trade_view": view,
         "direction_breakdown": direction_breakdown(positions),
         "equity_history": {"baseline_cents": 50000, "started_at": utc(account.activated_at).isoformat(),
             "daily": [point(m) for m in daily], "intraday": [point(m) for m in intraday], "basis": "Forward paper liquidation estimate after costs"},
         "trades": [{"id": p.id, "tracker_id": p.tracker_id, "status": p.status, **p.detail,
+                    **({"lifecycle_label": "Expired · exit unknown · slot released", "capacity_released": True}
+                       if p.id in expired else {}),
                     "estimated_net_proceeds_cents": liquidation_value(p, account.policy, now)}
                    for p in visible[(page-1)*12:page*12]],
         "pagination": {"page": page, "pages": pages, "total": len(visible)}}
