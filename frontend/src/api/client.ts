@@ -32,3 +32,5 @@ export const startBacktest=(start:string,end:string,tickers:string[])=>send<impo
 
 export const getDebitSpreadAccount=(page=1)=>request<import('../types').DebitSpreadAccountData>(`/debit-spread-account?page=${page}`);
 export const getEntryCapReview=(page=1)=>request<import('../components/EntryCapReview').EntryCapReviewData>(`/entry-cap-review?page=${page}`);
+export const getSkippedLab=(account:string)=>request<import('../components/SkippedPlaysLab').LabResponse>(
+  `/lotto-skipped-lab?account_key=${encodeURIComponent(account)}`);

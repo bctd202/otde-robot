@@ -38,6 +38,7 @@ from app.services.evidence_health import collection_evidence
 from app.services.shadow_audit import shadow_evidence_audit
 from app.services.expanded_account import KEY as FORWARD_ACCOUNT_KEY, account_summary
 from app.services.lotto_trials import lotto_trial_summary
+from app.services.skipped_lotto import skipped_lab
 from app.services.performance import (analytics_exclusion_reason, automated_origin,
                                       deduplicate_positions,
                                       execution_cost_analysis, link_paper_position,
@@ -310,6 +311,14 @@ def lottery_trackers(trading_date: date | None = None, limit: int = 50,
                   for row in serialized[:bounded_limit]],
         cash_tracker=LotteryCashTrackerOut.model_validate(lottery_cash_tracker(all_serialized)),
     )
+
+
+@router.get("/lotto-skipped-lab")
+def lotto_skipped_lab(account_key: str, db: Session = Depends(get_db)):
+    try:
+        return skipped_lab(db, account_key)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
 
 
 @router.get("/lotto-paper-trials")

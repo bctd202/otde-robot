@@ -1,3 +1,4 @@
+import {SkippedPlaysLab} from './SkippedPlaysLab';
 import {useEffect,useState} from 'react';
 import {getLottoPaperTrial} from '../api/client';
 import type {LottoTrialResponse,LottoTrialChoice} from '../types';
@@ -11,7 +12,7 @@ export function LottoForward({onInspect}:{onInspect:(id:string)=>void}){
   const [key,setKey]=useState<string|undefined>(()=>new URLSearchParams(window.location.search).get('lotto_account')??undefined);
   const [page,setPage]=useState(1);
   const [error,setError]=useState('');
-  const [pane,setPane]=useState<'BALANCE'|'TRADES'>('BALANCE');
+  const [pane,setPane]=useState<'BALANCE'|'TRADES'|'LAB'>('BALANCE');
   const [view,setView]=useState('ENTERED');
   useEffect(()=>{
     let active=true;
@@ -21,7 +22,7 @@ export function LottoForward({onInspect}:{onInspect:(id:string)=>void}){
     void load();const timer=window.setInterval(()=>void load(),30000);
     return()=>{active=false;window.clearInterval(timer)};
   },[key,page,view]);
-  const choose=(value:string)=>{setKey(value);setPage(1);setData(null);setError('')};
+  const choose=(value:string)=>{if(pane==='LAB'&&choices.find(a=>a.key===value)?.generation!=='multi')setPane('BALANCE');setKey(value);setPage(1);setData(null);setError('')};
   const selectedKey=key??data?.account_key;
   const isMulti=choices.find(a=>a.key===selectedKey)?.generation==='multi';
   const mainChoices=choices.filter(a=>a.scope==='combined'&&(isMulti?a.generation==='multi':a.generation!=='multi'));
@@ -37,10 +38,12 @@ export function LottoForward({onInspect}:{onInspect:(id:string)=>void}){
     {error&&<p role="alert">{error}</p>}{!data&&!error&&<p>Loading saved lotto account…</p>}
     {data&&data.status!=='ACTIVE'&&<p>{data.activation_required?'Not activated — requires explicit approval. No funds or trades have been created.':`${data.status==='SCHEDULED'?'Scheduled':'Waiting for scanner initialization'} · ${formatEasternDateTime(data.scheduled_start)}. No old trades are imported.`}</p>}
     {data?.status==='ACTIVE'&&<>
-      <nav className="workspace-tabs" aria-label="Lotto account sections"><button aria-current={pane==='BALANCE'?'page':undefined} onClick={()=>setPane('BALANCE')}>Balance</button><button aria-current={pane==='TRADES'?'page':undefined} onClick={()=>setPane('TRADES')}>Trades</button></nav>
+      <nav className="workspace-tabs" aria-label="Lotto account sections"><button aria-current={pane==='BALANCE'?'page':undefined} onClick={()=>setPane('BALANCE')}>Balance</button><button aria-current={pane==='TRADES'?'page':undefined} onClick={()=>setPane('TRADES')}>Trades</button>
+        {isMulti&&<button aria-current={pane==='LAB'?'page':undefined} onClick={()=>setPane('LAB')}>Skipped Plays Lab</button>}
+      </nav>
       {data.accepting_new_discoveries===false&&<p>Previous experiment: no new discoveries are accepted. Existing positions continue under their original rules.</p>}
       {data.unpriced_positions>0&&<p className="execution-warning">{data.unpriced_positions} position(s) have unknown liquidation value. They still consume capital and position slots; closed winners alone are not the account result.</p>}
-      {pane==='BALANCE'?<><AccountEquityChart key={data.account_key} account={data}/>
+      {pane==='LAB'?<SkippedPlaysLab key={data.account_key} account={data.account_key} onInspect={onInspect}/>:pane==='BALANCE'?<><AccountEquityChart key={data.account_key} account={data}/>
         <section aria-label="Calls versus puts breakdown"><h4>What did calls and puts contribute?</h4>
           <p>Closed-trade net P/L after modeled costs, across the entire selected account. Open and unknown trades are not included in these P/L figures; these are not separate account balances.</p>
           <div className="trade-result-grid">{data.direction_breakdown.map(row=><article className="trade-result-card" key={row.right}>

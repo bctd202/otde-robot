@@ -113,6 +113,11 @@ def fresh_point(db, tracker_id, now, *, after=None):
     point = db.scalar(select(LotteryQuoteSnapshot).where(LotteryQuoteSnapshot.tracker_id == tracker_id,
         LotteryQuoteSnapshot.received_at <= now).order_by(LotteryQuoteSnapshot.received_at.desc(),
         LotteryQuoteSnapshot.id.desc()).limit(1))
+    return verified_point(point, now, after=after)
+
+
+def verified_point(point, now, *, after=None):
+    """Apply the same evidence rules to account scans and saved quote replays."""
     if point is None or point.provider != "tastytrade" or point.data_mode != "live":
         return None
     stamps = [point.bid_timestamp, point.ask_timestamp, point.received_at]
